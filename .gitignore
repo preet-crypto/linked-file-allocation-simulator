@@ -1,0 +1,17 @@
+# Node.js dependencies
+backend/node_modules/
+npm-debug.log*
+
+# Compiled C binaries & build artifacts
+c-program/linked_allocation
+c-program/linked_allocation.exe
+c-program/*.o
+
+# Runtime persisted disk state
+backend/data/
+*.bin
+
+# OS & editor junk
+.DS_Store
+Thumbs.db
+.vscode/

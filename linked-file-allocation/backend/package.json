@@ -1,0 +1,14 @@
+{
+  "name": "linked-file-allocation-backend",
+  "version": "1.0.0",
+  "description": "Node.js and Express bridge between the Linked File Allocation frontend and compiled C implementation (Team 34 - OS Mini Project)",
+  "main": "server.js",
+  "scripts": {
+    "start": "node server.js",
+    "build:c": "gcc -Wall -Wextra -std=c11 -O2 ../c-program/linked_allocation.c -o ../c-program/linked_allocation"
+  },
+  "dependencies": {
+    "cors": "^2.8.5",
+    "express": "^4.21.2"
+  }
+}

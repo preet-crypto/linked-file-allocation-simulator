@@ -1,0 +1,543 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Linked File Allocation Simulator</title>
+  <link rel="icon" type="image/svg+xml" href="assets/logo.svg" />
+  <link rel="preconnect" href="https://fonts.googleapis.com" />
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+  <link href="https://fonts.googleapis.com/css2?family=IBM+Plex+Mono:wght@400;500;600&family=Inter:wght@400;500;600&display=swap" rel="stylesheet" />
+  <link rel="stylesheet" href="style.css" />
+</head>
+<body>
+  <!-- ==================================================================
+       FLOATING PILL TOP NAVIGATION BAR
+       ================================================================== -->
+  <header class="nav-shell">
+    <div class="nav-pill">
+      <a href="#overview" class="brand" data-route="overview">
+        <img src="assets/logo.svg" alt="Linked Allocation Logo" class="brand-logo" />
+        <span class="brand-title">Linked File Allocation</span>
+      </a>
+
+      <nav class="nav-links" aria-label="Page Navigation">
+        <a href="#overview" class="nav-tab active" data-route="overview">Overview</a>
+        <a href="#simulator" class="nav-tab" data-route="simulator">Simulator</a>
+        <a href="#files" class="nav-tab" data-route="files">
+          Directory <span class="nav-count mono" id="navFileCount">0</span>
+        </a>
+        <a href="#how-it-works" class="nav-tab" data-route="how-it-works">How It Works</a>
+        <a href="#algorithm" class="nav-tab" data-route="algorithm">Algorithm Demo</a>
+      </nav>
+
+      <div class="nav-actions">
+        <button id="themeToggleBtn" class="btn-icon" type="button" title="Switch to Light Theme" aria-label="Toggle Light/Dark Theme">
+          <span id="themeToggleIcon">☀</span>
+        </button>
+
+        <span
+          class="engine-dot-wrap"
+          id="engineStatus"
+          title="Checking C Engine..."
+          aria-label="C Engine Status"
+          tabindex="0"
+        >
+          <span class="status-dot"></span>
+        </span>
+      </div>
+    </div>
+  </header>
+
+  <main class="container">
+    <!-- ================================================================
+         PAGE 1: OVERVIEW
+         ================================================================ -->
+    <section id="page-overview" class="page-view active" data-page="overview">
+      <div class="card hero-card">
+        <div class="hero-top">
+          <div class="hero-copy">
+            <h1>Linked File Allocation Simulator</h1>
+            <p class="hero-desc">
+              Interactive disk allocation simulator powered by a persistent compiled C linked-list
+              engine. Create, search, and delete non-contiguous files across disk blocks.
+            </p>
+          </div>
+
+          <div class="disk-reset-panel">
+            <label for="diskSizeSelect">Disk Capacity</label>
+            <div class="reset-controls">
+              <select id="diskSizeSelect" aria-label="Select total disk blocks">
+                <option value="16">16 Blocks</option>
+                <option value="24">24 Blocks</option>
+                <option value="32" selected>32 Blocks</option>
+                <option value="48">48 Blocks</option>
+                <option value="64">64 Blocks</option>
+              </select>
+              <button id="loadDemoBtn" class="btn btn-secondary" type="button">Load Demo</button>
+              <button id="resetDiskBtn" class="btn btn-outline-danger" type="button">Reset Disk</button>
+            </div>
+          </div>
+        </div>
+
+        <div class="kpi-grid">
+          <article class="kpi-card">
+            <div class="kpi-label">Total Blocks</div>
+            <div class="kpi-value mono" id="statTotalBlocks">32</div>
+            <div class="kpi-meta">Configured sectors</div>
+          </article>
+
+          <article class="kpi-card">
+            <div class="kpi-label">Used Blocks</div>
+            <div class="kpi-value mono text-accent" id="statUsedBlocks">0</div>
+            <div class="kpi-meta">Linked to files</div>
+          </article>
+
+          <article class="kpi-card">
+            <div class="kpi-label">Free Blocks</div>
+            <div class="kpi-value mono text-head" id="statFreeBlocks">32</div>
+            <div class="kpi-meta">Available space</div>
+          </article>
+
+          <article class="kpi-card">
+            <div class="kpi-label">Active Files</div>
+            <div class="kpi-value mono text-link" id="statFileCount">0</div>
+            <div class="kpi-meta">Directory entries</div>
+          </article>
+
+          <article class="kpi-card kpi-wide util-card">
+            <div class="util-donut-wrap" aria-hidden="true">
+              <svg class="util-donut" viewBox="0 0 84 84">
+                <circle class="donut-track" cx="42" cy="42" r="34" />
+                <circle class="donut-fill" id="utilDonutCircle" cx="42" cy="42" r="34" />
+              </svg>
+              <span class="donut-center mono" id="utilDonutText">0%</span>
+            </div>
+
+            <div class="util-details">
+              <div class="kpi-util-header">
+                <span class="kpi-label">Disk Utilization</span>
+                <span class="kpi-value mono" id="statUtilization">0.0%</span>
+              </div>
+              <div class="progress-track" role="progressbar" aria-valuemin="0" aria-valuemax="100" aria-valuenow="0" id="utilProgressBarWrap">
+                <div class="progress-fill" id="utilProgressBar" style="width: 0%"></div>
+              </div>
+              <div class="kpi-meta" id="utilSubtext">0 of 32 blocks occupied</div>
+            </div>
+          </article>
+        </div>
+
+        <!-- Collapsible Engine Log Drawer -->
+        <div class="engine-log-drawer" data-log-drawer>
+          <button type="button" class="engine-log-strip" data-log-toggle aria-expanded="false">
+            <span class="log-strip-left">
+              <span class="log-label mono">Engine log</span>
+              <span class="log-summary mono" data-log-summary>Waiting for C engine…</span>
+              <span class="log-running mono hidden" data-log-running>running…</span>
+            </span>
+            <span class="log-chevron mono" data-log-chevron>▾</span>
+          </button>
+          <div class="engine-log-body hidden" data-log-body>
+            <div class="engine-log-list mono" data-log-list></div>
+          </div>
+        </div>
+      </div>
+
+      <!-- Quick Page Cards -->
+      <div class="quick-nav-grid">
+        <a href="#simulator" class="card quick-card" data-route="simulator">
+          <h3>Simulator &amp; Disk Grid</h3>
+          <p>Allocate, search, or delete files and inspect the pointer chain connecting disk blocks.</p>
+          <span class="quick-arrow">Open Simulator →</span>
+        </a>
+
+        <a href="#files" class="card quick-card" data-route="files">
+          <h3>Files Directory</h3>
+          <p>Review every file's starting block, block count, status, and full block sequence.</p>
+          <span class="quick-arrow">Open Directory →</span>
+        </a>
+
+        <a href="#how-it-works" class="card quick-card" data-route="how-it-works">
+          <h3>How It Works</h3>
+          <p>Read the concepts behind linked allocation, block pointers, and trade-offs.</p>
+          <span class="quick-arrow">Read Guide →</span>
+        </a>
+
+        <a href="#algorithm" class="card quick-card" data-route="algorithm">
+          <h3>Algorithm Demo</h3>
+          <p>Step through creation, free-block selection, pointer linking, traversal, and deletion.</p>
+          <span class="quick-arrow">Start Demo →</span>
+        </a>
+      </div>
+    </section>
+
+    <!-- ================================================================
+         PAGE 2: SIMULATOR & DISK VISUALIZATION
+         ================================================================ -->
+    <section id="page-simulator" class="page-view" data-page="simulator">
+      <div class="page-header">
+        <div>
+          <h2>Simulator &amp; Disk Grid</h2>
+          <p class="page-sub">Manage files on the left and click any allocated block to trace its linked chain.</p>
+        </div>
+        <div class="mini-stats-strip">
+          <span>Used <strong class="mono text-accent" id="miniUsed">0</strong></span>
+          <span class="dot-sep">·</span>
+          <span>Free <strong class="mono text-head" id="miniFree">32</strong></span>
+          <span class="dot-sep">·</span>
+          <span>Files <strong class="mono text-link" id="miniFiles">0</strong></span>
+        </div>
+      </div>
+
+      <div class="simulator-layout">
+        <aside class="card ops-panel">
+          <div class="op-tabs" role="tablist" aria-label="File Operations">
+            <button type="button" class="op-tab active" data-op="create" role="tab" aria-selected="true">Create</button>
+            <button type="button" class="op-tab" data-op="search" role="tab" aria-selected="false">Search</button>
+            <button type="button" class="op-tab" data-op="delete" role="tab" aria-selected="false">Delete</button>
+          </div>
+
+          <div class="op-pane active" data-op-pane="create">
+            <h3>Create New File</h3>
+            <p class="pane-desc">Allocates free blocks via C and connects them with pointers.</p>
+            <form id="createFileForm" novalidate>
+              <div class="form-group">
+                <label for="fileNameInput">File Name</label>
+                <input type="text" id="fileNameInput" placeholder="e.g., os_notes.txt" maxlength="46" required />
+              </div>
+
+              <div class="form-group">
+                <label for="blockCountInput">Blocks Required</label>
+                <input type="number" id="blockCountInput" placeholder="e.g., 4" min="1" max="64" required />
+              </div>
+
+              <div class="form-group">
+                <label for="allocModeSelect">Allocation Strategy</label>
+                <select id="allocModeSelect">
+                  <option value="random" selected>Random (Non-Contiguous)</option>
+                  <option value="sequential">First-Available Free</option>
+                </select>
+              </div>
+
+              <button type="submit" class="btn btn-primary btn-full" id="createFileBtn">
+                Create File &amp; Link Blocks
+              </button>
+            </form>
+            <div id="createResultBox" class="result-box hidden"></div>
+          </div>
+
+          <div class="op-pane" data-op-pane="search">
+            <h3>Search File</h3>
+            <p class="pane-desc">Traverses the C linked list from HEAD to NULL.</p>
+            <form id="searchFileForm" novalidate>
+              <div class="form-group">
+                <label for="searchFileInput">File Name</label>
+                <input type="text" id="searchFileInput" placeholder="Enter file name..." required />
+              </div>
+              <button type="submit" class="btn btn-primary btn-full">Search &amp; Highlight</button>
+            </form>
+            <div id="searchResultBox" class="result-box hidden"></div>
+          </div>
+
+          <div class="op-pane" data-op-pane="delete">
+            <h3>Delete File</h3>
+            <p class="pane-desc">Releases occupied blocks back to the free pool.</p>
+            <form id="deleteFileForm" novalidate>
+              <div class="form-group">
+                <label for="deleteFileSelect">Select File</label>
+                <select id="deleteFileSelect" aria-label="Select file to delete">
+                  <option value="">-- Select a file --</option>
+                </select>
+              </div>
+              <button type="submit" class="btn btn-outline-danger btn-full" id="deleteFileBtn">
+                Delete &amp; Free Blocks
+              </button>
+            </form>
+            <div id="deleteResultBox" class="result-box hidden"></div>
+          </div>
+        </aside>
+
+        <div class="card disk-panel">
+          <div class="disk-header">
+            <div>
+              <h3>Disk Block Visualization</h3>
+              <p class="pane-desc">Each block shows its index, occupying file, and next-block pointer.</p>
+            </div>
+            <div class="disk-actions">
+              <span id="activeHighlightLabel" class="highlight-pill hidden"></span>
+              <button id="clearHighlightBtn" class="btn btn-ghost btn-sm hidden" type="button">Clear</button>
+            </div>
+          </div>
+
+          <div class="disk-legend">
+            <span class="legend-item"><i class="swatch free"></i> Free</span>
+            <span class="legend-item"><i class="swatch allocated"></i> Allocated</span>
+            <span class="legend-item"><i class="swatch highlighted"></i> Active Chain</span>
+            <span class="legend-item"><i class="swatch head-swatch"></i> HEAD</span>
+            <span class="legend-item"><i class="swatch tail-swatch"></i> TAIL (NULL)</span>
+            <span class="legend-item"><i class="swatch pointer-line"></i> Pointer</span>
+          </div>
+
+          <div class="disk-stage" id="diskStage">
+            <div class="disk-grid" id="diskGrid"></div>
+            <svg class="link-svg-overlay" id="linkSvgOverlay" aria-hidden="true"></svg>
+          </div>
+
+          <div class="sequence-viewer" id="sequenceViewer">
+            <span class="seq-label mono">Chain:</span>
+            <div class="seq-chain" id="seqChainContainer">
+              <span class="seq-placeholder">Create, search, or click an allocated block to inspect its pointer sequence.</span>
+            </div>
+          </div>
+        </div>
+      </div>
+
+      <!-- Slim Collapsible Engine Log Strip at Bottom of Simulator -->
+      <div class="engine-log-drawer simulator-log" data-log-drawer>
+        <button type="button" class="engine-log-strip" data-log-toggle aria-expanded="false">
+          <span class="log-strip-left">
+            <span class="log-label mono">Engine log</span>
+            <span class="log-summary mono" data-log-summary>Waiting for C engine…</span>
+            <span class="log-running mono hidden" data-log-running>running…</span>
+          </span>
+          <span class="log-chevron mono" data-log-chevron>▾</span>
+        </button>
+        <div class="engine-log-body hidden" data-log-body>
+          <div class="engine-log-list mono" data-log-list></div>
+        </div>
+      </div>
+    </section>
+
+    <!-- ================================================================
+         PAGE 3: FILES DIRECTORY
+         ================================================================ -->
+    <section id="page-files" class="page-view" data-page="files">
+      <div class="page-header">
+        <div>
+          <h2>Allocated Files Directory</h2>
+          <p class="page-sub">Live directory entries retrieved from the C <code>FileEntry</code> array.</p>
+        </div>
+        <div class="page-header-actions">
+          <button id="refreshFilesBtn" class="btn btn-ghost" type="button">Refresh</button>
+          <a href="#simulator" class="btn btn-primary" data-route="simulator">+ Create File</a>
+        </div>
+      </div>
+
+      <div class="card table-card">
+        <div class="table-responsive">
+          <table class="files-table">
+            <thead>
+              <tr>
+                <th>File Name</th>
+                <th>Starting Block</th>
+                <th>Number of Blocks</th>
+                <th>Allocated Block Sequence</th>
+                <th>Status</th>
+                <th>Actions</th>
+              </tr>
+            </thead>
+            <tbody id="filesTableBody">
+              <tr>
+                <td colspan="6" class="empty-table">No files allocated yet. Go to Simulator or click Load Demo on Overview.</td>
+              </tr>
+            </tbody>
+          </table>
+        </div>
+      </div>
+    </section>
+
+    <!-- ================================================================
+         PAGE 4: HOW IT WORKS
+         ================================================================ -->
+    <section id="page-how-it-works" class="page-view" data-page="how-it-works">
+      <div class="page-header">
+        <div>
+          <h2>How Linked File Allocation Works</h2>
+          <p class="page-sub">Non-contiguous block storage, pointer chains, advantages, and allocation trade-offs.</p>
+        </div>
+      </div>
+
+      <div class="edu-grid">
+        <article class="card edu-card">
+          <h3>1. Definition &amp; Working Principle</h3>
+          <p>
+            <strong>Linked File Allocation</strong> stores every file as a <strong>linked list of disk blocks</strong>
+            that can reside anywhere on the storage device. Blocks do not need to be physically contiguous.
+          </p>
+          <p>
+            The directory stores only pointers to the <strong>first block (Start)</strong> and optionally
+            the <strong>last block (End)</strong>. Each block reserves a small pointer storing the address of the next block.
+          </p>
+        </article>
+
+        <article class="card edu-card">
+          <h3>2. Block Pointer &amp; NULL Termination</h3>
+          <p>
+            Because each block explicitly points to its successor, any free block anywhere on disk can satisfy
+            file growth. The final block stores <code>NULL</code> (<code>-1</code> in C) to mark End-Of-File.
+          </p>
+          <div class="visual-chain-example">
+            <div class="v-node is-head">
+              <span class="v-lbl mono">HEAD</span>
+              <span class="mono">Block 5</span>
+              <small class="mono">→ 9</small>
+            </div>
+            <span class="v-arrow mono">→</span>
+            <div class="v-node">
+              <span class="v-lbl mono">NODE</span>
+              <span class="mono">Block 9</span>
+              <small class="mono">→ 2</small>
+            </div>
+            <span class="v-arrow mono">→</span>
+            <div class="v-node">
+              <span class="v-lbl mono">NODE</span>
+              <span class="mono">Block 2</span>
+              <small class="mono">→ 7</small>
+            </div>
+            <span class="v-arrow mono">→</span>
+            <div class="v-node is-tail">
+              <span class="v-lbl mono">TAIL</span>
+              <span class="mono">Block 7</span>
+              <small class="mono">→ -1</small>
+            </div>
+            <span class="v-arrow mono">→</span>
+            <div class="v-null mono">NULL</div>
+          </div>
+        </article>
+
+        <article class="card edu-card">
+          <h3>3. Advantages</h3>
+          <ul>
+            <li><strong>Zero External Fragmentation:</strong> Any free block anywhere on disk can be allocated.</li>
+            <li><strong>Dynamic File Growth:</strong> Files grow easily by appending another free block to the tail.</li>
+            <li><strong>No Compaction Needed:</strong> Existing files never need to be shifted when space fragments.</li>
+            <li><strong>Compact Directory Entry:</strong> Directory only tracks Start and End block pointers.</li>
+          </ul>
+        </article>
+
+        <article class="card edu-card">
+          <h3>4. Disadvantages</h3>
+          <ul>
+            <li><strong>No Direct Random Access:</strong> Reaching the <em>k</em>-th block requires traversing <em>k</em> pointers.</li>
+            <li><strong>Pointer Overhead:</strong> A few bytes in every block are spent storing the next-block address.</li>
+            <li><strong>Reliability Risk:</strong> A single corrupted pointer breaks the remainder of the chain.</li>
+            <li><strong>Seek Latency on HDDs:</strong> Scattered blocks can increase disk head movement.</li>
+          </ul>
+        </article>
+      </div>
+
+      <div class="card table-card">
+        <h3 class="compare-title">Comparison: Contiguous vs Linked vs Indexed Allocation</h3>
+        <div class="table-responsive">
+          <table class="compare-table">
+            <thead>
+              <tr>
+                <th>Feature / Parameter</th>
+                <th>Contiguous Allocation</th>
+                <th>Linked Allocation</th>
+                <th>Indexed Allocation</th>
+              </tr>
+            </thead>
+            <tbody>
+              <tr>
+                <td>Block Placement</td>
+                <td>Adjacent blocks</td>
+                <td>Scattered anywhere on disk</td>
+                <td>Scattered via index block</td>
+              </tr>
+              <tr>
+                <td>External Fragmentation</td>
+                <td class="text-danger">High (needs compaction)</td>
+                <td class="text-head">None</td>
+                <td class="text-head">None</td>
+              </tr>
+              <tr>
+                <td>Dynamic File Growth</td>
+                <td>Difficult</td>
+                <td class="text-head">Easy (append pointer)</td>
+                <td class="text-head">Easy (within index limit)</td>
+              </tr>
+              <tr>
+                <td>Sequential Access</td>
+                <td>Fastest</td>
+                <td>Good (follows pointers)</td>
+                <td>Good</td>
+              </tr>
+              <tr>
+                <td>Random / Direct Access</td>
+                <td class="text-head">O(1) Direct calculation</td>
+                <td class="text-danger">Poor — O(n) traversal</td>
+                <td class="text-head">O(1) via index lookup</td>
+              </tr>
+              <tr>
+                <td>Metadata Overhead</td>
+                <td>Start + Length</td>
+                <td>Pointer inside every block</td>
+                <td>Dedicated index block</td>
+              </tr>
+            </tbody>
+          </table>
+        </div>
+      </div>
+    </section>
+
+    <!-- ================================================================
+         PAGE 5: ALGORITHM DEMO
+         ================================================================ -->
+    <section id="page-algorithm" class="page-view" data-page="algorithm">
+      <div class="page-header">
+        <div>
+          <h2>Algorithm Execution Demo</h2>
+          <p class="page-sub">Step through file creation, free-block discovery, pointer linking, traversal, and deletion.</p>
+        </div>
+        <div class="algo-controls">
+          <button id="algoPrevBtn" class="btn btn-ghost btn-sm" type="button">Prev</button>
+          <button id="algoPlayBtn" class="btn btn-primary btn-sm" type="button">Play</button>
+          <button id="algoPauseBtn" class="btn btn-secondary btn-sm" type="button" disabled>Pause</button>
+          <button id="algoNextBtn" class="btn btn-ghost btn-sm" type="button">Next</button>
+          <button id="algoResetBtn" class="btn btn-outline-danger btn-sm" type="button">Reset</button>
+        </div>
+      </div>
+
+      <div class="card algo-shell">
+        <div class="algo-stepper" id="algoStepper"></div>
+
+        <div class="algo-stage-grid">
+          <div class="algo-canvas-box">
+            <div class="algo-directory-bar">
+              <span class="mono">Directory:</span>
+              <code id="algoDirEntry" class="mono">name: "demo.txt" | start: NULL | end: NULL | blocks: 0</code>
+            </div>
+
+            <div class="algo-disk-wrap" id="algoDiskWrap">
+              <div class="algo-blocks-grid" id="algoBlocksGrid"></div>
+              <svg class="algo-svg" id="algoSvgOverlay" aria-hidden="true"></svg>
+            </div>
+
+            <div class="algo-step-caption" id="algoStepCaption">
+              Press <strong>Play</strong> or <strong>Next</strong> to begin the walkthrough.
+            </div>
+          </div>
+
+          <div class="algo-code-box">
+            <div class="code-header">
+              <span>C Algorithm Execution Trace</span>
+              <span class="mono" id="algoStepBadge">Step 0 / 6</span>
+            </div>
+            <pre class="algo-pseudocode mono" id="algoPseudocode"></pre>
+          </div>
+        </div>
+      </div>
+    </section>
+  </main>
+
+  <footer class="footer">
+    <p>Operating Systems Mini-Project • Linked File Allocation Strategy</p>
+  </footer>
+
+  <!-- Toast Container -->
+  <div id="toastContainer" class="toast-container" aria-live="polite"></div>
+
+  <script src="script.js"></script>
+</body>
+</html>
