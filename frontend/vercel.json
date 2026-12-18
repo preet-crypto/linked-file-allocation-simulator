@@ -1,0 +1,9 @@
+
+{
+  "rewrites": [
+    {
+      "source": "/api/:path*",
+      "destination": "https://linked-file-allocation-simulator.onrender.com/api/:path*"
+    }
+  ]
+}
